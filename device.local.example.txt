@@ -1,0 +1,9 @@
+# Local, machine-specific values - never commit the real file.
+# Copy to device.local.txt and fill in.
+RYZEN_IP=192.168.15.18
+RYZEN_HOST=ryzen.home.arpa
+RYZEN_MAC=24:4b:fe:0c:5c:6f
+RYZEN_USER=rvsil
+
+# process-compose port
+PROCESS_COMPOSE_PORT=9001

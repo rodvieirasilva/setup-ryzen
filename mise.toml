@@ -1,0 +1,24 @@
+[tools]
+shellcheck = "0.12.0"
+
+[tasks.probe]
+description = "Probe the machine and refresh docs/device-info.md"
+run = "./scripts/probe.sh"
+
+[tasks.ssh]
+description = "SSH into the machine (values from device.local.txt)"
+run = """
+set -a; source ./device.local.txt; set +a
+exec ssh "${RYZEN_USER:-rvsil}@${RYZEN_IP}"
+"""
+
+[tasks.lint]
+description = "Syntax-check and shellcheck the scripts"
+run = """
+bash -n scripts/probe.sh
+if command -v shellcheck >/dev/null 2>&1; then shellcheck scripts/probe.sh; fi
+"""
+
+[tasks.test]
+description = "Run repository checks"
+depends = ["lint"]

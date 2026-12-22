@@ -1,0 +1,7 @@
+# Machine-specific values - never commit
+device.local.txt
+.env
+*.local.txt
+
+# Probe output is regenerated
+docs/device-info.md
