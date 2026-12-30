@@ -1,0 +1,80 @@
+# OpenTelemetry hostmetrics collector config for Ryzen (Windows 11 NAS).
+# Installed to C:\Users\rvsil\.config\otelcol\otelcol.yaml by scripts/setup-otelcol.sh.
+# Populates OpenObserve -> Infrastructure -> Hosts as "ryzen".
+#
+# OPENOBSERVE_AUTH_B64 is loaded at runtime by run-otelcol.ps1 from .auth_b64.
+
+extensions:
+  health_check:
+    endpoint: 127.0.0.1:13133
+
+receivers:
+  hostmetrics:
+    collection_interval: 30s
+    scrapers:
+      cpu:
+        metrics:
+          system.cpu.utilization:
+            enabled: true
+      memory:
+        metrics:
+          system.memory.utilization:
+            enabled: true
+      load:
+      disk:
+      filesystem:
+        exclude_mount_points:
+          mount_points: ["^E:.*"]
+          match_type: regexp
+      network:
+
+processors:
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 128
+    spike_limit_mib: 32
+  resource/host:
+    attributes:
+      - key: host.name
+        value: ryzen
+        action: upsert
+      - key: host.id
+        value: ryzen
+        action: upsert
+      - key: host.arch
+        value: amd64
+        action: upsert
+      - key: os.type
+        value: windows
+        action: upsert
+      - key: os.description
+        value: "Windows 11 (Ryzen NAS)"
+        action: upsert
+      - key: deployment.environment
+        value: homelab
+        action: upsert
+  batch:
+    send_batch_size: 1024
+    timeout: 15s
+
+exporters:
+  otlphttp/openobserve:
+    endpoint: http://192.168.15.188/api/default
+    headers:
+      Host: observe.home.arpa
+      Authorization: "Basic ${env:OPENOBSERVE_AUTH_B64}"
+      stream-name: default
+    compression: gzip
+
+service:
+  extensions: [health_check]
+  telemetry:
+    logs:
+      level: warn
+    metrics:
+      level: none
+  pipelines:
+    metrics/hostmetrics:
+      receivers: [hostmetrics]
+      processors: [memory_limiter, resource/host, batch]
+      exporters: [otlphttp/openobserve]
