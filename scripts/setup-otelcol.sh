@@ -68,11 +68,17 @@ trap 'rm -rf "$TMP"' EXIT
 log "preparing directories on $USER_NAME@$HOST"
 rssh 'powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path C:\Users\rvsil\.local\bin, C:\Users\rvsil\.config\otelcol | Out-Null"'
 
-log "stopping otelcol-host (if running) before binary upload"
-rssh 'powershell -NoProfile -Command "try { Invoke-RestMethod -Method Post http://127.0.0.1:9001/process/stop/otelcol-host | Out-Null } catch {}; Start-Sleep -Seconds 1"'
+has_bin="$(rssh 'powershell -NoProfile -Command "if (Test-Path C:\Users\rvsil\.local\bin\otelcol-host.exe) { Write-Output yes }"' | tr -d '\r\n')"
+if [[ "$has_bin" != "yes" || "$UPDATE_BIN" -eq 1 ]]; then
+    log "stopping otelcol-host before binary upload"
+    rssh 'powershell -NoProfile -Command "try { Invoke-RestMethod -Method Post http://127.0.0.1:9001/process/stop/otelcol-host | Out-Null } catch {}; Stop-Process -Name otelcol-host -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2"'
+    log "uploading otelcol-host.exe"
+    rscp "$OTEL_BIN_LOCAL" "$USER_NAME@$HOST:C:/Users/rvsil/.local/bin/otelcol-host.exe"
+else
+    log "otelcol-host.exe already present on Ryzen (pass --update to replace)"
+fi
 
-log "uploading otelcol-host.exe, otelcol.yaml, run-otelcol.ps1 and .auth_b64"
-rscp "$OTEL_BIN_LOCAL" "$USER_NAME@$HOST:C:/Users/rvsil/.local/bin/otelcol-host.exe"
+log "uploading otelcol.yaml, run-otelcol.ps1 and .auth_b64"
 rscp "$CONFIG_DIR/otelcol.yaml" "$USER_NAME@$HOST:C:/Users/rvsil/.config/otelcol/otelcol.yaml"
 rscp "$CONFIG_DIR/run-otelcol.ps1" "$USER_NAME@$HOST:C:/Users/rvsil/.config/otelcol/run-otelcol.ps1"
 rscp "$TMP/.auth_b64" "$USER_NAME@$HOST:C:/Users/rvsil/.config/otelcol/.auth_b64"

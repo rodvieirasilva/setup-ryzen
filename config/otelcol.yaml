@@ -22,6 +22,9 @@ receivers:
             enabled: true
       load:
       disk:
+        exclude:
+          devices: ["^HarddiskVolume.*", "^_Total$"]
+          match_type: regexp
       filesystem:
         exclude_mount_points:
           mount_points: ["^E:.*"]
