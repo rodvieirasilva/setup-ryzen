@@ -1,6 +1,7 @@
-# OpenTelemetry hostmetrics collector config for Ryzen (Windows 11 NAS).
+# OpenTelemetry collector config for Ryzen (Windows 11 NAS).
 # Installed to C:\Users\rvsil\.config\otelcol\otelcol.yaml by scripts/setup-otelcol.sh.
-# Populates OpenObserve -> Infrastructure -> Hosts as "ryzen".
+# Ships host metrics (Infrastructure -> Hosts "ryzen"), process-compose JSON
+# logs (-> homelab_logs), and relays local OTLP HTTP on 127.0.0.1:4318.
 #
 # OPENOBSERVE_AUTH_B64 is loaded at runtime by run-otelcol.ps1 from .auth_b64.
 
@@ -30,6 +31,27 @@ receivers:
           mount_points: ["^E:.*"]
           match_type: regexp
       network:
+
+  filelog/process_compose:
+    include:
+      - C:/Users/rvsil/.config/process-compose/process-compose.log
+    start_at: end
+    poll_interval: 2s
+    operators:
+      - type: json_parser
+        parse_from: body
+        on_error: drop
+      - type: filter
+        expr: 'attributes.process == "otelcol-host"'
+      - type: move
+        from: attributes.message
+        to: body
+        if: 'attributes.message != nil'
+
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
 
 processors:
   memory_limiter:
@@ -68,6 +90,13 @@ exporters:
       Authorization: "Basic ${env:OPENOBSERVE_AUTH_B64}"
       stream-name: default
     compression: gzip
+  otlphttp/openobserve_logs:
+    endpoint: http://192.168.15.188/api/default
+    headers:
+      Host: observe.home.arpa
+      Authorization: "Basic ${env:OPENOBSERVE_AUTH_B64}"
+      stream-name: homelab_logs
+    compression: gzip
 
 service:
   extensions: [health_check]
@@ -80,4 +109,12 @@ service:
     metrics/hostmetrics:
       receivers: [hostmetrics]
       processors: [memory_limiter, resource/host, batch]
+      exporters: [otlphttp/openobserve]
+    logs/homelab:
+      receivers: [filelog/process_compose, otlp]
+      processors: [memory_limiter, resource/host, batch]
+      exporters: [otlphttp/openobserve_logs]
+    traces/homelab:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
       exporters: [otlphttp/openobserve]
